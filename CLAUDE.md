@@ -276,7 +276,12 @@ hit an unresolved decision. Tell the user if the lane changed and why. Never mov
 - Phase 59 (chat-link identity, spec 011, decision 94): chat links name who acted in audit rows
   (`chatlink.service.link_actor`): the person who made the pairing code (`pair.person` in
   `chatlink.json`) while in `people.json`, else `<platform>:@<user>`; `approvers:` lists are
-  checked against it. `GET /api/chat` `acts_as`. `docs/phase-59.md`. Tested with fake chat APIs.- Phase 26: Settings pages (Agents, Model sources, Models, MCP, Skills) have no side panel: a
+  checked against it. `GET /api/chat` `acts_as`. `docs/phase-59.md`. Tested with fake chat APIs.
+- Phase 60: an engine without a token answers a request without a bearer only when its `Host`
+  is localhost / a loopback IP and its `Origin` (if any) a page on it
+  (`api/identity.py loopback_request`), else 403: closes CSRF and DNS rebinding from other web
+  sites. Test clients default to `http://127.0.0.1` (`tests/conftest.py`). `docs/phase-60.md`.
+- Phase 26: Settings pages (Agents, Model sources, Models, MCP, Skills) have no side panel: a
   page header plus rows that open in place (`components/SettingsRows.tsx`). `docs/phase-26.md`.
 - Phase 28 (failure triage): `triage.py` classifies each failed run / node (auto, in `serve`)
   as ai-instruction / infrastructure / external with the Chat's agent; proposals are cards

@@ -152,6 +152,58 @@ def test_unknown_bearer_is_refused_even_on_an_open_engine(open_client: TestClien
     assert open_client.get("/api/runs", headers=bearer("alp_nope")).status_code == 401
 
 
+# Phase 60: a request without a token is the local admin only when it is addressed to this
+# machine (Host) and, if a browser says where it comes from, comes from it too (Origin).
+
+
+def test_other_sites_cannot_post_to_an_open_engine(open_client: TestClient) -> None:
+    """CSRF: a page on another site submits a form to http://127.0.0.1:8080/... The browser
+    sends its own Origin; the body-less restart must not be accepted."""
+    r = open_client.post("/api/engine/restart", headers={"Origin": "https://evil.example"})
+    assert r.status_code == 403
+    r = open_client.post("/api/engine/restart", headers={"Origin": "null"})  # sandboxed frame
+    assert r.status_code == 403
+
+
+def test_rebound_host_is_refused_on_an_open_engine(open_client: TestClient) -> None:
+    """DNS rebinding: evil.example now resolves to 127.0.0.1, so the browser sends
+    `Host: evil.example:8080` and, for a GET, no Origin at all."""
+    assert open_client.get("/api/runs", headers={"Host": "evil.example:8080"}).status_code == 403
+    r = open_client.get("/api/runs", headers={"Host": "127.0.0.1.evil.example"})
+    assert r.status_code == 403
+
+
+def test_this_machine_still_works_without_a_token(open_client: TestClient) -> None:
+    for host in ("127.0.0.1:8080", "localhost:8080", "[::1]:8080", "127.0.0.1", "LOCALHOST"):
+        assert open_client.get("/api/runs", headers={"Host": host}).status_code == 200, host
+    for origin in ("http://127.0.0.1:8080", "http://localhost:5173", "http://[::1]:8787"):
+        r = open_client.get("/api/runs", headers={"Origin": origin})  # the UI, vite dev server
+        assert r.status_code == 200, origin
+
+
+def test_a_token_is_not_tied_to_the_host(locked_client: TestClient) -> None:
+    """With a bearer (which no browser adds to another site's request) the Host and Origin
+    don't matter: an engine behind a proxy or on a LAN address keeps working."""
+    headers = {**bearer(SHARED), "Host": "agentline.example", "Origin": "https://agentline.example"}
+    assert locked_client.get("/api/runs", headers=headers).status_code == 200
+
+
+def test_loopback_request() -> None:
+    from agentline.api.identity import loopback_request
+
+    assert loopback_request("127.0.0.1:8080", None)
+    assert loopback_request("localhost", "http://localhost:5173")
+    assert loopback_request("[::1]:8787", "http://[::1]:8787")
+    assert loopback_request("127.5.6.7", None)
+    assert not loopback_request("", None)
+    assert not loopback_request("evil.example", None)
+    assert not loopback_request("localhost.evil.example", None)
+    assert not loopback_request("127.0.0.1:8080", "https://evil.example")
+    assert not loopback_request("127.0.0.1:8080", "null")
+    assert not loopback_request("127.0.0.1:8080", "file://")
+    assert not loopback_request("10.0.0.5:8080", None)
+
+
 def test_card_apply_uses_the_person(
     app: App, locked_client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
