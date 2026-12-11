@@ -12,6 +12,22 @@ os.environ.setdefault("AGENTLINE_RUNCHAT", "off")  # and so do chat start nodes'
 os.environ.setdefault("AGENTLINE_ADVISOR", "off")  # the effect advisor too
 os.environ.setdefault("AGENTLINE_TELEMETRY", "off")  # never send OpenTelemetry anywhere
 
+try:  # the `server` extra
+    from starlette.testclient import TestClient as _TestClient
+except ImportError:  # pragma: no cover
+    _TestClient = None
+if _TestClient is not None:
+    _init = _TestClient.__init__
+
+    def _loopback_init(self, app, *args, **kwargs):  # type: ignore[no-untyped-def]
+        """Test clients address the engine as http://127.0.0.1, like a real local client: an
+        engine without a token refuses other Host names (phase 60), and Starlette's default
+        is `testserver`. Tests pass their own `base_url` or `Host` header to try others."""
+        kwargs.setdefault("base_url", "http://127.0.0.1")
+        _init(self, app, *args, **kwargs)
+
+    _TestClient.__init__ = _loopback_init  # type: ignore[method-assign]
+
 
 @pytest.fixture(autouse=True)
 def _never_the_real_home(

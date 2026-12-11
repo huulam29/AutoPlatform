@@ -8,7 +8,9 @@ an approval from Alice's browser is recorded as `alice`, not as the engine's OS 
 - The shared `AGENTLINE_API_TOKEN` from another machine -> `shared`, `shared-token`, admin.
 - The shared token from the engine's own machine (a loopback client with no proxy headers: the
   Mac app, which always sends it, or a browser on the server) -> `local`, the OS user, admin.
-- No bearer while no shared token is set (a loopback-only engine) -> `local`, the OS user, admin.
+- No bearer while no shared token is set (a loopback-only engine) -> `local`, the OS user, admin,
+  but only for a request addressed to localhost from no page or a page on it
+  (`loopback_request`, phase 60); otherwise 403.
 - Anything else -> 401. A bearer that matches nobody is refused even on an open engine, so a
   mistyped or revoked personal token is noticed instead of silently acting as the local user.
 """
@@ -55,6 +57,39 @@ def from_this_machine(request: Request) -> bool:
     return not any(h in request.headers for h in _PROXY_HEADERS)
 
 
+def loopback_request(host: str, origin: str | None) -> bool:
+    """A request addressed to this machine (`Host` is localhost or a loopback IP) and, when the
+    browser names the page it comes from (`Origin`), sent by a page on this machine too.
+
+    Only the tokenless local admin depends on it (phase 60): without it, any web site could
+    submit a form to http://127.0.0.1:8080/api/... (CSRF), or rebind its own name to 127.0.0.1
+    and read the whole API (DNS rebinding: the browser then sends `Host: evil.example`)."""
+    from urllib.parse import urlsplit
+
+    from agentline.api.server import is_local
+
+    try:
+        name = urlsplit("//" + host).hostname
+    except ValueError:
+        return False
+    if not name or not is_local(name):
+        return False
+    if origin is None:
+        return True  # not a browser, or a same-origin GET
+    try:
+        parts = urlsplit(origin)
+        name = parts.hostname
+    except ValueError:
+        return False
+    return parts.scheme in ("http", "https") and bool(name) and is_local(name or "")
+
+
+_NOT_LOOPBACK = (
+    "a request without a token must be addressed to this machine (localhost or 127.0.0.1) and "
+    "come from a page on it; to use another address set AGENTLINE_API_TOKEN"
+)
+
+
 def resolve(
     given: str, shared_token: str | None, people: PeopleStore | None, *, local: bool = False
 ) -> Identity | None:
@@ -76,11 +111,16 @@ def resolve(
 
 def identity_dependency(shared_token: str | None, people: PeopleStore | None) -> Any:
     def check(request: Request) -> Identity:
-        who = resolve(bearer(request), shared_token, people, local=from_this_machine(request))
+        given = bearer(request)
+        who = resolve(given, shared_token, people, local=from_this_machine(request))
         if who is None:
             raise HTTPException(
                 401, "missing or bad bearer token", headers={"WWW-Authenticate": "Bearer"}
             )
+        if not given and not loopback_request(
+            request.headers.get("host", ""), request.headers.get("origin")
+        ):
+            raise HTTPException(403, _NOT_LOOPBACK)
         request.state.identity = who
         return who
 
