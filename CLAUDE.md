@@ -261,12 +261,22 @@ hit an unresolved decision. Tell the user if the lane changed and why. Never mov
   `<home>/people.json`, hashes only), `api/identity.py` resolves each request to a person,
   `shared-token` or the local user; audited API routes take `actor_of(request)`, never
   `default_actor()` (a test guards it). `/api/people`, `agentline users`, Settings > People, Chat
-  `person`, sign-in shows who you are. `docs/phase-55.md`. Chat links still record the OS user.
+  `person`, sign-in shows who you are. `docs/phase-55.md`. Chat links: phase 59.
 - Phase 56 (native Windows): the engine and the fast suite run on native Windows. `filelock.py`
   (flock / msvcrt), `proctree.py` (`kill_tree`, PATHEXT lookup for `claude.cmd`), `fsutil.rmtree`,
   `encoding="utf-8"` on every text open, Windows `SAFE_ENV` names, `.gitattributes` LF.
   `docs/phase-56.md`.
-- Phase 26: Settings pages (Agents, Model sources, Models, MCP, Skills) have no side panel: a
+- Phase 58 (run feedback, spec 010, decisions 91-93): ratings + comments on runs / nodes
+  (`feedback.py`, journal kind `feedback`; Run view, `/rate` and 👍/👎 in chat apps, Chat
+  `feedback`) trigger a run review (`[review] on_feedback`); metrics and Insights computed on read
+  (`metrics.py`, `#/insights`); redacted run reports (`runreport.py`, Run view Report, `agentline
+  runs report`); optional OTLP export (`telemetry.py`, `[telemetry]`, Settings → General,
+  `AGENTLINE_TELEMETRY=off` in tests). `docs/phase-58.md`. Telemetry tested against a fake
+  collector only.
+- Phase 59 (chat-link identity, spec 011, decision 94): chat links name who acted in audit rows
+  (`chatlink.service.link_actor`): the person who made the pairing code (`pair.person` in
+  `chatlink.json`) while in `people.json`, else `<platform>:@<user>`; `approvers:` lists are
+  checked against it. `GET /api/chat` `acts_as`. `docs/phase-59.md`. Tested with fake chat APIs.- Phase 26: Settings pages (Agents, Model sources, Models, MCP, Skills) have no side panel: a
   page header plus rows that open in place (`components/SettingsRows.tsx`). `docs/phase-26.md`.
 - Phase 28 (failure triage): `triage.py` classifies each failed run / node (auto, in `serve`)
   as ai-instruction / infrastructure / external with the Chat's agent; proposals are cards

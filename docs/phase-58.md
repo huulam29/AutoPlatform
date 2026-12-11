@@ -56,7 +56,7 @@ an optional OpenTelemetry export. User decisions (2026-11-03, spec Clarification
 
 ## For the integrator (CLAUDE.md / ARCHITECTURE.md are not edited on this branch)
 
-ARCHITECTURE.md §12, proposed entries (renumber if 86-88 are taken by then):
+ARCHITECTURE.md §12, proposed entries (recorded there as 91-93, since 86-88 were taken):
 
 | # | Decision | By | Phase |
 |---|---|---|---|
